@@ -6,6 +6,13 @@ use Bitrix\Main\Application;
 
 function update()
 {
+    $legacyFile = $_SERVER['DOCUMENT_ROOT']
+        . '/bitrix/modules/intaro.retailcrm/classes/general/history/FastOrderHistory.php';
+
+    if (is_file($legacyFile) && !unlink($legacyFile)) {
+        throw new \RuntimeException('Failed to remove legacy FastOrderHistory.php');
+    }
+
     Loader::includeModule('sale');
     Loader::includeModule('highloadblock');
     Option::set('intaro.retailcrm', 'api_version', 'v5');
