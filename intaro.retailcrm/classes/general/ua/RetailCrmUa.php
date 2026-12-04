@@ -57,63 +57,6 @@ class RetailCrmUa
                 ga('send', 'pageview');
             </script>";
 
-            /**
-             * В $_GET['ORDER_ID'] содержится номер заказа, а не его ID.
-             * Номер может совпадать с ID заказа, но это необязательное условие,
-             * то есть они могут отличаться.
-             */
-            if (isset($_GET['ORDER_ID'])) {
-                CModule::IncludeModule("sale");
-                $order = \Bitrix\Sale\Order::loadByAccountNumber($_GET['ORDER_ID']);
-
-                if ($order instanceof \Bitrix\Sale\Order) {
-                    $arOrder = array(
-                        'ID' => $order->getId(),
-                        'PRICE' => $order->getPrice(),
-                        'DISCOUNT_VALUE' => $order->getField('DISCOUNT_VALUE')
-                    );
-                    $safeOrderId = json_encode((string) $arOrder['ID'], self::JSON_FLAGS);
-                    $safeServerName = json_encode((string) ($_SERVER['SERVER_NAME'] ?? ''), self::JSON_FLAGS);
-                    $safePrice = json_encode((float) $arOrder['PRICE'], self::JSON_FLAGS);
-                    $safeDiscountValue = json_encode((float) $arOrder['DISCOUNT_VALUE'], self::JSON_FLAGS);
-
-                    $ua .= "<script type=\"text/javascript\">
-                    ga('require', 'ecommerce', 'ecommerce.js');
-                    ga('ecommerce:addTransaction', {
-                      'id': " . $safeOrderId . ",
-                      'affiliation': " . $safeServerName . ", 
-                      'revenue': " . $safePrice . ",
-                      'tax': " . $safeDiscountValue . "
-                    });
-                    ";
-                    $arBasketItems = CsaleBasket::GetList(
-                        array('id' => 'asc'),
-                        array('ORDER_ID' => $_GET['ORDER_ID']),
-                        false,
-                        false,
-                        array('PRODUCT_ID', 'NAME', 'PRICE', 'QUANTITY', 'ORDER_ID', 'ID')
-                    );  
-                    while ($arItem = $arBasketItems->fetch()) {
-                        $safeProductId = json_encode((string) $arItem['PRODUCT_ID'], self::JSON_FLAGS);
-                        $safeProductName = json_encode((string) $arItem['NAME'], self::JSON_FLAGS);
-                        $safeItemPrice = json_encode((float) $arItem['PRICE'], self::JSON_FLAGS);
-                        $safeQuantity = json_encode((float) $arItem['QUANTITY'], self::JSON_FLAGS);
-
-                        $ua .= "
-                        ga('ecommerce:addItem', {
-                            'id': " . $safeOrderId . ",
-                            'sku': " . $safeProductId . ",
-                            'name': " . $safeProductName . ",
-                            'price': " . $safeItemPrice . ",
-                            'quantity': " . $safeQuantity . "
-                        });
-                        ";
-                    }
-                    $ua .= "ga('ecommerce:send');";
-                    $ua .= "</script>";
-                }
-            }
-
             $APPLICATION->AddHeadString($ua);
         }
     }

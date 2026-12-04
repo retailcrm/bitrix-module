@@ -263,7 +263,7 @@ class CustomerBuilder extends AbstractBuilder implements RetailcrmBuilderInterfa
 
     public function buildPassword()
     {
-        $userPassword = uniqid("R");
+        $userPassword = bin2hex(random_bytes(16));
         $this->customer->setPassword($userPassword)
             ->setConfirmPassword($userPassword);
 
