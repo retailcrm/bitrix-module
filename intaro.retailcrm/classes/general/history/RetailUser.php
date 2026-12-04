@@ -29,7 +29,7 @@ class RetailUser extends CUser
         }
 
         $retailUser = new CUser;
-        $userPassword = uniqid();
+        $userPassword = bin2hex(random_bytes(16));
 
         $arFields = [
             'NAME'             => 'retailcrm',
@@ -37,7 +37,7 @@ class RetailUser extends CUser
             'EMAIL'            => 'retailcrm@retailcrm.com',
             'LOGIN'            => 'retailcrm',
             'LID'              => 'ru',
-            'ACTIVE'           => 'Y',
+            'ACTIVE'           => 'N',
             'GROUP_ID'         => [2],
             'PASSWORD'         => $userPassword,
             'CONFIRM_PASSWORD' => $userPassword,
