@@ -127,10 +127,6 @@ if (($_GET['retailcrm_logs'] ?? '') === 'Y') {
     return;
 }
 
-if ($canViewLogs) {
-    ?><p><a href="<?=htmlspecialcharsbx($logsUri)?>"><?=GetMessage('ICRM_LOGS')?></a></p><?php
-}
-
 if (!CModule::IncludeModule('sale') || !CModule::IncludeModule('iblock') || !CModule::IncludeModule('catalog')) {
     return;
 }
@@ -347,6 +343,7 @@ if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && (strtolower($_SERVER['HTTP_X_RE
         Logger::getInstance()->write($exception->getMessage(), 'eventTrackerErrors');
     }
 
+    $APPLICATION->RestartBuffer();
     die(json_encode(['success' => $isSuccessfulResponse]));
 }
 
@@ -1304,6 +1301,10 @@ if ($hasValidSettingsSession) {
 
     LocalRedirect($uri);
 } else {
+    if ($canViewLogs) {
+        ?><p><a href="<?=htmlspecialcharsbx($logsUri)?>"><?=GetMessage('ICRM_LOGS')?></a></p><?php
+    }
+
     $api_host = COption::GetOptionString($mid, Constants::CRM_API_HOST_OPTION, 0);
     $api_key = COption::GetOptionString($mid, Constants::CRM_API_KEY_OPTION , 0);
     $api = new RetailCrm\ApiClient($api_host, $api_key);

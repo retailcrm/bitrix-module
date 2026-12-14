@@ -88,7 +88,7 @@ class Logger
             foreach (array_unique(array_filter($roots)) as $root) {
                 $root = @realpath($root);
                 if ($root === false) {
-                    continue;
+                    return null;
                 }
 
                 $foundRoot = true;
@@ -215,19 +215,22 @@ class Logger
             return;
         }
 
-        $files = glob($path['dirname'] . '/' . $path['filename'] . "*" . ".log");
-
         if (0 === $this->files) {
             return;
         }
 
-        if ($files !== false && count($files) > $this->files) {
-            natsort($files);
-            $files = array_reverse($files);
-            foreach (array_slice($files, $this->files) as $log) {
-                if (is_writable($log)) {
-                    @unlink($log);
-                }
+        $pattern = '/\A' . preg_quote($path['filename'], '/') . '_\d{4}-\d{2}-\d{2}_\d{2}:\d{2}:\d{2}\.log\z/';
+        $archives = [];
+        foreach (@scandir($path['dirname'], SCANDIR_SORT_DESCENDING) ?: [] as $name) {
+            $archive = $path['dirname'] . '/' . $name;
+            if (preg_match($pattern, $name) && !is_link($archive) && is_file($archive)) {
+                $archives[] = $archive;
+            }
+        }
+
+        foreach (array_slice($archives, $this->files) as $archive) {
+            if (is_writable($archive)) {
+                @unlink($archive);
             }
         }
     }
