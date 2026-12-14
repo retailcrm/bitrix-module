@@ -134,7 +134,7 @@ if (file_exists($_SERVER['DOCUMENT_ROOT'] . '/bitrix/php_interface/retailcrm/exp
         $xmlProps->highloadblockProduct = $iblockPropertyProductHl;
     }
 
-    $logger = Logger::getInstance('/bitrix/catalog_export/');
+    $logger = Logger::getInstance();
 
     if (!file_exists(dirname($SETUP_FILE_NAME))) {
         $SETUP_FILE_NAME = $_SERVER['DOCUMENT_ROOT'] . $SETUP_FILE_NAME;

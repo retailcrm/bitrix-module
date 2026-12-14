@@ -1,5 +1,11 @@
 <?php
 
+$MESS['ICRM_LOGS'] = 'Logs';
+$MESS['ICRM_LOG_DIRECTORY'] = 'Log directory';
+$MESS['ICRM_LOGS_DISABLED'] = 'File logging is disabled. Choose an existing directory outside the web root.';
+$MESS['ERR_LOG_DIRECTORY'] = 'Choose an existing directory outside the web root that PHP can write to.';
+$MESS['ICRM_LOG_DOWNLOAD'] = 'Download';
+
 $MESS ['ICRM_OPTIONS_GENERAL_TAB'] = 'General settings';
 $MESS ['ICRM_OPTIONS_IMPORT_TAB'] = 'Import settings';
 $MESS ['ICRM_OPTIONS_ORDER_PROPS_TAB'] = 'Order property fields conformity';

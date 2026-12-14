@@ -1,5 +1,7 @@
 <?php
 
+use Bitrix\Main\Config\Option;
+
 /**
  * @category RetailCRM
  * @package  RetailCRM
@@ -17,10 +19,12 @@
  */
 class Logger
 {
+    public const DIRECTORY_OPTION = 'log_directory';
+
     /** @var self $instance */
     private static $instance;
 
-    /** @var string $logPath */
+    /** @var string|null $logPath */
     private $logPath;
 
     /** @var int $files */
@@ -29,12 +33,12 @@ class Logger
     /**
      * Get logger instance or re-initialize it with new parameters
      *
-     * @param string $logPath
+     * @param string|null $logPath
      * @param int    $files
      *
      * @return \Logger
      */
-    public static function getInstance($logPath = '/bitrix/modules/intaro.retailcrm/log', $files = 3)
+    public static function getInstance($logPath = null, $files = 3)
     {
         if (empty(self::$instance)
             || (self::$instance instanceof self
@@ -49,41 +53,152 @@ class Logger
     /**
      * Logger constructor.
      *
-     * @param string $logPath
+     * @param string|null $logPath
      * @param int    $files
      */
-    public function __construct($logPath = '/bitrix/modules/intaro.retailcrm/log', $files = 3)
+    public function __construct($logPath = null, $files = 3)
     {
         $this->logPath = $logPath;
         $this->files = $files;
     }
 
-    public function write($dump, $file = 'info')
+    public static function getDirectory(?string $path = null): ?string
     {
-        $rsSites = CSite::GetList($by, $sort, array('DEFAULT' => 'Y'));
-        $ar = $rsSites->Fetch();
-        $logDir = $ar['ABS_DOC_ROOT'] . $this->logPath . '/';
+        try {
+            $path = $path ?? Option::get('intaro.retailcrm', self::DIRECTORY_OPTION, '');
+            if ($path === '' || !preg_match('~^(?:/|[A-Za-z]:[\\\\/])~', $path)) {
+                return null;
+            }
 
-        if (!is_dir($logDir)) {
-            mkdir($logDir, 0755, true);
-        }
+            $directory = @realpath($path);
+            if ($directory === false || !@is_dir($directory)) {
+                return null;
+            }
 
-        $file = $logDir . $file . '.log';
+            $roots = [$_SERVER['DOCUMENT_ROOT'] ?? ''];
+            $by = 'sort';
+            $order = 'asc';
+            $sites = CSite::GetList($by, $order, []);
+            while ($site = $sites->Fetch()) {
+                $roots[] = $site['ABS_DOC_ROOT'] ?? '';
+            }
 
-        $data['TIME'] = date('Y-m-d H:i:s');
-        $data['DATA'] = $dump;
+            $directoryPrefix = self::directoryPrefix($directory);
+            $foundRoot = false;
+            foreach (array_unique(array_filter($roots)) as $root) {
+                $root = @realpath($root);
+                if ($root === false) {
+                    continue;
+                }
 
-        $f = fopen($file, "a+");
-        fwrite($f, $this->maskSensitiveData(print_r($data, true)));
-        fclose($f);
+                $foundRoot = true;
+                $rootPrefix = self::directoryPrefix($root);
+                if (strpos($directoryPrefix, $rootPrefix) === 0 || strpos($rootPrefix, $directoryPrefix) === 0) {
+                    return null;
+                }
+            }
 
-        // if filesize more than 5 Mb rotate it
-        if (filesize($file) > 5242880) {
-            $this->rotate($file);
+            return $foundRoot ? $directory : null;
+        } catch (\Throwable $exception) {
+            return null;
         }
     }
 
-    private function rotate($file)
+    private static function directoryPrefix(string $directory): string
+    {
+        $path = rtrim(str_replace('\\', '/', $directory), '/') . '/';
+
+        return DIRECTORY_SEPARATOR === '\\' ? strtolower($path) : $path;
+    }
+
+    public static function canWriteTo(string $directory): bool
+    {
+        try {
+            $path = $directory . DIRECTORY_SEPARATOR . '.retailcrm-' . bin2hex(random_bytes(8));
+            $stream = @fopen($path, 'xb');
+            if ($stream === false) {
+                return false;
+            }
+
+            try {
+                $written = @fwrite($stream, '1');
+            } finally {
+                @fclose($stream);
+                @unlink($path);
+            }
+
+            return $written === 1;
+        } catch (\Throwable $exception) {
+            return false;
+        }
+    }
+
+    public static function getLogFiles(): array
+    {
+        $directory = self::getDirectory();
+        if ($directory === null) {
+            return [];
+        }
+
+        try {
+            $names = @scandir($directory) ?: [];
+        } catch (\Throwable $exception) {
+            return [];
+        }
+
+        $files = [];
+        foreach ($names as $name) {
+            if (!preg_match('/\A[A-Za-z0-9_:-]+\.log\z/', $name)) {
+                continue;
+            }
+
+            $path = $directory . DIRECTORY_SEPARATOR . $name;
+            if (!is_link($path) && is_file($path) && is_readable($path)) {
+                $files[$name] = $path;
+            }
+        }
+
+        return $files;
+    }
+
+    public function write($dump, $file = 'info')
+    {
+        try {
+            $directory = self::getDirectory($this->logPath);
+            if ($directory === null || !preg_match('/\A[A-Za-z0-9_-]+\z/', $file)) {
+                return;
+            }
+
+            $file = $directory . DIRECTORY_SEPARATOR . $file . '.log';
+            if (is_link($file)) {
+                return;
+            }
+
+            $data = ['TIME' => date('Y-m-d H:i:s'), 'DATA' => $dump];
+            $message = $this->maskSensitiveData(print_r($data, true));
+            $stream = @fopen($file, 'ab');
+            if ($stream === false) {
+                return;
+            }
+
+            try {
+                if (!@flock($stream, LOCK_EX) || @fwrite($stream, $message) !== strlen($message) || !@fflush($stream)) {
+                    return;
+                }
+
+                $status = @fstat($stream);
+                if ($status !== false && $status['size'] > 5242880) {
+                    $this->rotate($file, $stream);
+                }
+            } finally {
+                @fclose($stream);
+            }
+        } catch (\Throwable $exception) {
+            return;
+        }
+    }
+
+    private function rotate($file, $stream)
     {
         $path = pathinfo($file);
         $rotate = implode('', array(
@@ -96,8 +211,9 @@ class Logger
             $path['extension']
         ));
 
-        copy($file, $rotate);
-        $this->clean($file);
+        if (file_exists($rotate) || is_link($rotate) || !@copy($file, $rotate) || !@ftruncate($stream, 0)) {
+            return;
+        }
 
         $files = glob($path['dirname'] . '/' . $path['filename'] . "*" . ".log");
 
@@ -105,20 +221,15 @@ class Logger
             return;
         }
 
-        if (count($files) > $this->files) {
+        if ($files !== false && count($files) > $this->files) {
             natsort($files);
             $files = array_reverse($files);
             foreach (array_slice($files, $this->files) as $log) {
                 if (is_writable($log)) {
-                    unlink($log);
+                    @unlink($log);
                 }
             }
         }
-    }
-
-    private function clean($file)
-    {
-        file_put_contents($file, '');
     }
 
     private function maskSensitiveData($data)

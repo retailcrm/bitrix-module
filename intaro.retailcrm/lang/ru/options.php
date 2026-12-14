@@ -1,5 +1,11 @@
 <?php
 
+$MESS['ICRM_LOGS'] = 'Логи';
+$MESS['ICRM_LOG_DIRECTORY'] = 'Каталог логов';
+$MESS['ICRM_LOGS_DISABLED'] = 'Файловое логирование отключено. Укажите существующий каталог вне веб-корня.';
+$MESS['ERR_LOG_DIRECTORY'] = 'Укажите существующий каталог вне веб-корня, доступный PHP для записи.';
+$MESS['ICRM_LOG_DOWNLOAD'] = 'Скачать';
+
 $MESS ['ICRM_OPTIONS_GENERAL_TAB'] = 'Общие настройки';
 $MESS ['ICRM_OPTIONS_IMPORT_TAB'] = 'Настройки импорта';
 $MESS ['ICRM_OPTIONS_ORDER_PROPS_TAB'] = 'Cоответствия полей свойств заказа';

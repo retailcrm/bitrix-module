@@ -24,7 +24,15 @@ try {
         die(GetMessage('MODULE_NOT_INSTALL'));
     }
 } catch (Throwable $exception) {
-    die(GetMessage('MODULE_NOT_INSTALL') . ': ' . $exception->getMessage());
+    CEventLog::Add([
+        'SEVERITY'      => 'ERROR',
+        'AUDIT_TYPE_ID' => 'RETAILCRM_LP_SCORE_ERROR',
+        'MODULE_ID'     => 'intaro.retailcrm',
+        'ITEM_ID'       => 'module_load',
+        'DESCRIPTION'   => $exception->getMessage(),
+    ]);
+
+    die(GetMessage('MODULE_NOT_INSTALL'));
 }
 
 require_once $_SERVER['DOCUMENT_ROOT']
@@ -81,5 +89,13 @@ try {
 
     $this->IncludeComponentTemplate();
 } catch (Throwable $exception) {
-    die(GetMessage('MODULE_NOT_INSTALL') . ': ' . $exception->getMessage());
+    CEventLog::Add([
+        'SEVERITY'      => 'ERROR',
+        'AUDIT_TYPE_ID' => 'RETAILCRM_LP_SCORE_ERROR',
+        'MODULE_ID'     => 'intaro.retailcrm',
+        'ITEM_ID'       => 'component',
+        'DESCRIPTION'   => $exception->getMessage(),
+    ]);
+
+    die(GetMessage('MODULE_NOT_INSTALL'));
 }
