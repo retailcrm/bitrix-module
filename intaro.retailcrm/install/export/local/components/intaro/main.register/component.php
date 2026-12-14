@@ -126,6 +126,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && $_REQUEST["register_submit_button"] 
 		$arResult["VALUES"]["TIME_ZONE"] = $_REQUEST["REGISTER"]["TIME_ZONE"];
 
 	$USER_FIELD_MANAGER->EditFormAddFields("USER", $arResult["VALUES"]);
+	unset($arResult["VALUES"]["UF_LP_ID_INTARO"], $arResult["VALUES"]["UF_EXT_REG_PL_INTARO"]);
 
 	//this is a part of CheckFields() to show errors about user defined fields
 	if (!$USER_FIELD_MANAGER->CheckFields("USER", 0, $arResult["VALUES"]))

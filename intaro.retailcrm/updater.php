@@ -34,6 +34,8 @@ function update()
         UnRegisterModuleDependences('sale', 'OnSaleOrderBeforeSaved', 'intaro.retailcrm',
             'Intaro\\RetailCrm\\Component\\Handlers\\EventsHandlers', 'OnSaleOrderBeforeSavedHandler');
     }
+
+    (new \Intaro\RetailCrm\Component\Advanced\LoyaltyInstaller())->restrictSystemUserFields();
 }
 
 function addLoyaltyBonusesForBasketRulesOption()
