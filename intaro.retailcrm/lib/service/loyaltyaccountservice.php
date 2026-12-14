@@ -39,6 +39,9 @@ use Intaro\RetailCrm\Model\Api\SmsVerificationConfirm;
 use Intaro\RetailCrm\Model\Bitrix\User;
 use Intaro\RetailCrm\Model\Bitrix\UserLoyaltyData;
 use Intaro\RetailCrm\Repository\UserRepository;
+use Intaro\RetailCrm\Service\Exception\LpAccountsUnavailableException;
+use RetailCrm\Exception\CurlException;
+use RetailCrm\Exception\InvalidJsonException;
 
 /**
  * Class LoyaltyAccountService
@@ -279,6 +282,18 @@ class LoyaltyAccountService
         return $userFields['UF_LP_ID_INTARO'] ?? null;
     }
 
+    public static function isLoyaltyAccountOwner(int $userId, int $loyaltyAccountId): bool
+    {
+        /** @var LoyaltyService $loyaltyService */
+        $loyaltyService = ServiceLocator::get(LoyaltyService::class);
+
+        try {
+            return $loyaltyService->getLoyaltyAccounts($loyaltyAccountId, $userId) !== null;
+        } catch (LpAccountsUnavailableException | CurlException | InvalidJsonException $exception) {
+            return false;
+        }
+    }
+
     /**
      * Возвращает доступное количество бонусов для пользователя по его аккаунту лояльности.
      *
@@ -306,7 +321,12 @@ class LoyaltyAccountService
 
         /** @var LoyaltyService $loyaltyService */
         $loyaltyService = ServiceLocator::get(LoyaltyService::class);
-        $loyaltyAccount = $loyaltyService->getLoyaltyAccounts($loyaltyAccountId);
+
+        try {
+            $loyaltyAccount = $loyaltyService->getLoyaltyAccounts($loyaltyAccountId, $userId);
+        } catch (LpAccountsUnavailableException | CurlException | InvalidJsonException $exception) {
+            return 0.0;
+        }
 
         if ($loyaltyAccount === null || !isset($loyaltyAccount->amount)) {
             return 0.0;
@@ -420,6 +440,10 @@ class LoyaltyAccountService
                 if ($loyalty->getIsUserLoyaltyAccountActive() === 1) {
                     //ДА. Отображаем сообщение "Вы зарегистрированы в Программе лояльности"
                     return ['msg' => GetMessage('REG_COMPLETE')];
+                }
+
+                if (!self::isLoyaltyAccountOwner((int) $USER->GetID(), $loyalty->getIdInLoyalty())) {
+                    return ['msg' => GetMessage('ACTIVATE_ERROR')];
                 }
 
                 //НЕТ. Аккаунт не активен
