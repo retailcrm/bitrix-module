@@ -327,16 +327,19 @@ class Register extends Controller
 
         global $USER;
 
-        $currentLoyaltyAccountId = LoyaltyAccountService::getLoyaltyAccountId((int) $USER->GetID());
+        $userId = (int) $USER->GetID();
+        $currentLoyaltyAccountId = LoyaltyAccountService::getLoyaltyAccountId($userId);
 
-        if ($currentLoyaltyAccountId === null || $currentLoyaltyAccountId !== (int) $idInLoyalty) {
+        if ($currentLoyaltyAccountId !== (int) $idInLoyalty
+            || !LoyaltyAccountService::isLoyaltyAccountOwner($userId, $currentLoyaltyAccountId)
+        ) {
             return ['msg' => 'Forbidden'];
         }
 
         /** @var LoyaltyAccountService $service */
         $service = ServiceLocator::get(LoyaltyAccountService::class);
 
-        return $service->tryActivate((int) $idInLoyalty);
+        return $service->tryActivate($currentLoyaltyAccountId);
     }
 
     /**
@@ -349,6 +352,8 @@ class Register extends Controller
      */
     public function activateLpBySmsAction(string $verificationCode, string $checkId): array
     {
+        global $USER;
+
         $verificationCode = trim($verificationCode);
         $lengthCode = strlen($verificationCode);
 
@@ -356,6 +361,17 @@ class Register extends Controller
             return [
                 'status'   => 'error',
                 'msg'      => GetMessage('EMPTY_CODE'),
+                'msgColor' => 'brown',
+            ];
+        }
+
+        $userId = (int) $USER->GetID();
+        $loyaltyId = LoyaltyAccountService::getLoyaltyAccountId($userId);
+
+        if ($loyaltyId === null || $checkId !== LoyaltyAccountService::getRegistrationSmsCheckId($userId, $loyaltyId)) {
+            return [
+                'status'   => 'error',
+                'msg'      => GetMessage('CONFIRMATION_ERROR'),
                 'msgColor' => 'brown',
             ];
         }
@@ -393,13 +409,14 @@ class Register extends Controller
             && !empty($verificationResult->verification->verifiedAt)
         ) {
             global $USER_FIELD_MANAGER;
-            global $USER;
 
-            $isUpdate = $USER_FIELD_MANAGER->Update('USER', $USER->GetID(), [
+            $isUpdate = $USER_FIELD_MANAGER->Update('USER', $userId, [
                 'UF_EXT_REG_PL_INTARO' => 'Y',
             ]);
 
             if ($isUpdate) {
+                LoyaltyAccountService::clearRegistrationSmsCheck();
+
                 return [
                     'status'   => 'activate',
                     'msg'      => GetMessage('SUCCESS_REGISTER'),
@@ -431,6 +448,7 @@ class Register extends Controller
     {
         global $USER;
 
+        $userId = (int) $USER->GetID();
         /** @var CustomerService $customerService */
         $customerService = ServiceLocator::get(CustomerService::class);
         /** @var \Intaro\RetailCrm\Component\Builder\Api\CustomerBuilder $customerBuilder */
@@ -438,9 +456,10 @@ class Register extends Controller
 
         /** @var LoyaltyAccountService $loyaltyAccountService */
         $loyaltyAccountService = ServiceLocator::get(LoyaltyAccountService::class);
-        $userObject = UserRepository::getById($USER->GetID());
+        $userObject = UserRepository::getById($userId);
+        $loyaltyId = $userObject === null ? 0 : $userObject->getLoyalty()->getIdInLoyalty();
 
-        if ($userObject === null) {
+        if ($userObject === null || !LoyaltyAccountService::isLoyaltyAccountOwner($userId, $loyaltyId)) {
             return [
                 'status'   => 'error',
                 'msg'      => GetMessage('ERROR'),
@@ -472,7 +491,7 @@ class Register extends Controller
 
         if (!empty($loyaltyAccountFields)) {
             $editLoyaltyAccountResponse = $loyaltyAccountService->editLoyaltyAccount(
-                $userObject->getLoyalty()->getIdInLoyalty(),
+                $loyaltyId,
                 $loyaltyAccountFields
             );
 
@@ -489,7 +508,7 @@ class Register extends Controller
             }
         }
 
-        $response = $loyaltyAccountService->activateLoyaltyAccount($userObject->getLoyalty()->getIdInLoyalty());
+        $response = $loyaltyAccountService->activateLoyaltyAccount($loyaltyId);
 
         //Если отметка не стоит, но аккаунт активирован на стороне CRM
         if ($response !== null && $response->errorMsg === GetMessage('ALREADY_ACTIVE')) {
@@ -508,7 +527,7 @@ class Register extends Controller
             ];
         }
 
-        return $loyaltyAccountService->tryActivate($userObject->getLoyalty()->getIdInLoyalty());
+        return $loyaltyAccountService->tryActivate($loyaltyId);
     }
 
     /**

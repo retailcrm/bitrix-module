@@ -110,7 +110,7 @@ class Utils
      */
     public function createPlaceholderPassword(): string
     {
-        return uniqid("R", false);
+        return bin2hex(random_bytes(16));
     }
 
     /**

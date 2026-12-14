@@ -51,7 +51,7 @@ if ($arParams['SET_TITLE'] === 'Y') {
                         <label for="orderVerificationCode"></label>
                         <input type="text" id="orderVerificationCode" placeholder="<?=GetMessage('VERIFICATION_CODE')?>">
                         <input type="hidden" id="orderIdVerify" value="<?=$arResult["ORDER"]['ID']?>">
-                        <input type="hidden" id="checkIdVerify" value="<?=$smsCookie->checkId?>">
+                        <input type="hidden" id="checkIdVerify" value="<?=htmlspecialcharsbx((string) $smsCookie->checkId)?>">
                         <input type="button" onclick="sendOrderVerificationCode()" value="<?=GetMessage('SEND')?>"/>
                     </div>
                     <div>

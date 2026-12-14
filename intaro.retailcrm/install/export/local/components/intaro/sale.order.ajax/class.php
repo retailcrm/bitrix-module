@@ -4572,7 +4572,7 @@ class SaleOrderAjax extends \CBitrixComponent
 		global $USER;
 
 		$arOrderRes = [];
-		if ($this->checkSession)
+		if ($this->request->isPost() && check_bitrix_sessid())
 		{
 			$this->isOrderConfirmed = true;
 			$needToRegister = !$USER->IsAuthorized() && $this->arParams["ALLOW_AUTO_REGISTER"] == "Y";
@@ -6022,7 +6022,7 @@ class SaleOrderAjax extends \CBitrixComponent
 		$arResult =& $this->arResult;
 		$this->isOrderConfirmed = $this->request->isPost()
 			&& $this->request->get("confirmorder") == 'Y'
-			&& $this->checkSession;
+			&& check_bitrix_sessid();
 		$needToRegister = !$USER->IsAuthorized() && $this->arParams["ALLOW_AUTO_REGISTER"] == "Y";
 		$saveToSession = false;
 

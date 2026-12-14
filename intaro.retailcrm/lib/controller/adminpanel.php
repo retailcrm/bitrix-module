@@ -6,10 +6,12 @@ use Bitrix\Main\Engine\ActionFilter\Authentication;
 use Bitrix\Main\Engine\ActionFilter\Csrf;
 use Bitrix\Main\Engine\ActionFilter\HttpMethod;
 use Bitrix\Main\Engine\Controller;
+use Bitrix\Main\Error;
 use Intaro\RetailCrm\Component\ConfigProvider;
 use Intaro\RetailCrm\Component\Constants;
 use Intaro\RetailCrm\Repository\TemplateRepository;
 use CAgent;
+use Logger;
 /**
  * @category Integration
  * @package  Intaro\RetailCrm\Controller
@@ -51,7 +53,39 @@ class AdminPanel extends Controller
                     new Csrf(),
                 ],
             ],
+            'downloadLog' => [
+                'prefilters' => [
+                    new Authentication(),
+                    new HttpMethod([HttpMethod::METHOD_GET]),
+                ],
+            ],
         ];
+    }
+
+    public function downloadLogAction(string $name): void
+    {
+        if (!$this->hasAdminAccess()) {
+            $this->addError(new Error('Access denied'));
+            return;
+        }
+
+        $file = Logger::getLogFiles()[$name] ?? null;
+        $stream = $file === null ? false : @fopen($file, 'rb');
+        if ($stream === false) {
+            $this->addError(new Error('Log file is unavailable'));
+            return;
+        }
+
+        global $APPLICATION;
+
+        $APPLICATION->RestartBuffer();
+        header('Content-Type: application/octet-stream');
+        header('Content-Disposition: attachment; filename="' . $name . '"');
+        header('Cache-Control: no-store');
+        header('X-Content-Type-Options: nosniff');
+        fpassthru($stream);
+        fclose($stream);
+        exit;
     }
 
     /**

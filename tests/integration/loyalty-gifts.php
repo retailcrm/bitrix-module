@@ -87,7 +87,7 @@ final class GiftTestLoyaltyService extends LoyaltyService
     public $actualBonuses;
     public $applyCalls = 0;
 
-    public function getLoyaltyAccounts(int $id): ?LoyaltyAccount
+    public function getLoyaltyAccounts(int $loyaltyAccountId, ?int $userId = null): ?LoyaltyAccount
     {
         $account = new LoyaltyAccount();
         $account->amount = 100000;

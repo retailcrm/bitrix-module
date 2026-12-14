@@ -3,6 +3,8 @@
 
 use Bitrix\Currency\CurrencyManager;
 use Bitrix\Main\Application;
+use Bitrix\Main\Config\Option;
+use Bitrix\Main\Engine\UrlManager;
 use Bitrix\Main\EventManager;
 use Bitrix\Main\ModuleManager;
 use Bitrix\Main\LoaderException;
@@ -36,7 +38,96 @@ $sanitizeErrorKey = static function (string $key): string {
     return $key;
 };
 
-if (!CModule::IncludeModule('intaro.retailcrm') || !CModule::IncludeModule('sale') || !CModule::IncludeModule('iblock') || !CModule::IncludeModule('catalog')) {
+if (!CModule::IncludeModule('intaro.retailcrm')) {
+    return;
+}
+
+$logsUri = $uri . '&retailcrm_logs=Y';
+$canViewLogs = $USER->IsAuthorized() && ($USER->IsAdmin() || $APPLICATION->GetGroupRight($mid) === 'W');
+$canConfigureLogs = $canViewLogs && $USER->CanDoOperation('edit_other_settings');
+$logsTab = ['DIV' => 'editLogs', 'TAB' => GetMessage('ICRM_LOGS'), 'TITLE' => GetMessage('ICRM_LOGS')];
+$renderLogs = static function () use ($mid, $logsUri, $canConfigureLogs) {
+    $path = Option::get($mid, Logger::DIRECTORY_OPTION, '');
+    $directory = Logger::getDirectory($path);
+    if ($path === '') {
+        $status = 'ICRM_LOGS_DISABLED';
+    } elseif ($directory === null || !is_writable($directory)) {
+        $status = 'ERR_LOG_DIRECTORY';
+    }
+    ?>
+    <tr>
+        <td><?=GetMessage('ICRM_LOG_DIRECTORY')?></td>
+        <td>
+            <?php if ($canConfigureLogs): ?>
+                <input type="text" name="log_directory" size="55" value="<?=htmlspecialcharsbx($path)?>">
+                <button type="submit" formaction="<?=htmlspecialcharsbx($logsUri)?>" name="save_log_directory" value="Y">
+                    <?=GetMessage('ICRM_OPTIONS_SUBMIT_VALUE')?>
+                </button>
+            <?php else: ?>
+                <?=htmlspecialcharsbx($path)?>
+            <?php endif; ?>
+            <?php if (isset($status)): ?><p><?=GetMessage($status)?></p><?php endif; ?>
+        </td>
+    </tr>
+    <?php foreach (Logger::getLogFiles() as $name => $file): ?>
+        <?php
+        $downloadUrl = UrlManager::getInstance()->create('intaro:retailcrm.api.adminpanel.downloadLog', ['name' => $name]);
+        $modified = @filemtime($file);
+        $size = @filesize($file);
+        ?>
+        <tr>
+            <td><?=htmlspecialcharsbx($name)?></td>
+            <td>
+                <?php if ($modified !== false): ?><?=date('Y-m-d H:i:s', $modified)?><?php endif; ?>
+                <?php if ($size !== false): ?><?=CFile::FormatSize($size)?><?php endif; ?>
+                <a href="<?=htmlspecialcharsbx($downloadUrl->getUri())?>"><?=GetMessage('ICRM_LOG_DOWNLOAD')?></a>
+            </td>
+        </tr>
+    <?php endforeach;
+};
+
+if (($_GET['retailcrm_logs'] ?? '') === 'Y') {
+    if (!$canViewLogs) {
+        $APPLICATION->AuthForm(GetMessage('ACCESS_DENIED'));
+        return;
+    }
+
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['save_log_directory'] ?? '') === 'Y') {
+        if (!$canConfigureLogs || !check_bitrix_sessid()) {
+            $APPLICATION->AuthForm(GetMessage('ACCESS_DENIED'));
+            return;
+        }
+
+        $path = is_string($_POST['log_directory'] ?? null) ? trim($_POST['log_directory']) : '';
+        $directory = Logger::getDirectory($path);
+        if ($directory !== null && !Logger::canWriteTo($directory)) {
+            $directory = null;
+        }
+
+        Option::set($mid, Logger::DIRECTORY_OPTION, $directory ?? '');
+        if ($path !== '' && $directory === null) {
+            echo CAdminMessage::ShowMessage(GetMessage('ERR_LOG_DIRECTORY'));
+        } else {
+            echo CAdminMessage::ShowNote(GetMessage('ICRM_OPTIONS_OK'));
+        }
+    }
+
+    $logTabControl = new CAdminTabControl('retailcrmLogTab', [$logsTab]);
+    ?>
+    <form method="POST" action="<?=htmlspecialcharsbx($logsUri)?>">
+        <?=bitrix_sessid_post()?>
+        <?php
+        $logTabControl->Begin();
+        $logTabControl->BeginNextTab();
+        $renderLogs();
+        $logTabControl->End();
+        ?>
+    </form>
+    <?php
+    return;
+}
+
+if (!CModule::IncludeModule('sale') || !CModule::IncludeModule('iblock') || !CModule::IncludeModule('catalog')) {
     return;
 }
 
@@ -252,6 +343,7 @@ if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && (strtolower($_SERVER['HTTP_X_RE
         Logger::getInstance()->write($exception->getMessage(), 'eventTrackerErrors');
     }
 
+    $APPLICATION->RestartBuffer();
     die(json_encode(['success' => $isSuccessfulResponse]));
 }
 
@@ -1209,6 +1301,10 @@ if ($hasValidSettingsSession) {
 
     LocalRedirect($uri);
 } else {
+    if ($canViewLogs) {
+        ?><p><a href="<?=htmlspecialcharsbx($logsUri)?>"><?=GetMessage('ICRM_LOGS')?></a></p><?php
+    }
+
     $api_host = COption::GetOptionString($mid, Constants::CRM_API_HOST_OPTION, 0);
     $api_key = COption::GetOptionString($mid, Constants::CRM_API_KEY_OPTION , 0);
     $api = new RetailCrm\ApiClient($api_host, $api_key);
@@ -1546,6 +1642,9 @@ if ($hasValidSettingsSession) {
             "TITLE" => GetMessage('ICRM_OPTIONS_OTHER_CAPTION'),
         ]
     ];
+    if ($canViewLogs) {
+        $aTabs[] = $logsTab;
+    }
     $tabControl = new CAdminTabControl("tabControl", $aTabs);
     $tabControl->Begin();
     ?>
@@ -3796,6 +3895,11 @@ if ($hasValidSettingsSession) {
                 </td>
             </tr>
         <?php endif;?>
+
+        <?php if ($canViewLogs): ?>
+            <?php $tabControl->BeginNextTab(); ?>
+            <?php $renderLogs(); ?>
+        <?php endif; ?>
 
         <?php $tabControl->Buttons(); ?>
         <input type="hidden" name="Update" value="Y"/>

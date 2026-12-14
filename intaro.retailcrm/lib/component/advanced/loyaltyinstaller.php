@@ -135,13 +135,33 @@ class LoyaltyInstaller
                 [
                     'name'  => 'UF_PD_PROC_PL_INTARO',
                     'title' => GetMessage('UF_PD_PROC_PL_INTARO_TITLE'),
-                ],
+                ]
+            ]
+        );
+
+        $this->addCustomUserFields(
+            [
                 [
                     'name'  => 'UF_EXT_REG_PL_INTARO',
                     'title' => GetMessage('UF_EXT_REG_PL_INTARO_TITLE'),
                 ]
-            ]
+            ],
+            'boolean',
+            ['EDIT_IN_LIST' => 'N']
         );
+
+        $this->restrictSystemUserFields();
+    }
+
+    public function restrictSystemUserFields(): void
+    {
+        $userField = new CUserTypeEntity();
+        foreach (['UF_LP_ID_INTARO', 'UF_EXT_REG_PL_INTARO'] as $name) {
+            $field = CUserTypeEntity::GetList([], ['ENTITY_ID' => 'USER', 'FIELD_NAME' => $name])->fetch();
+            if ($field && $field['EDIT_IN_LIST'] !== 'N' && !$userField->Update($field['ID'], ['EDIT_IN_LIST' => 'N'])) {
+                throw new \RuntimeException('Failed to disable form editing for ' . $name);
+            }
+        }
     }
 
     /**
@@ -164,9 +184,9 @@ class LoyaltyInstaller
 
             $props = array_merge($arProps, $customProps);
             $obUserField = new CUserTypeEntity();
-            $dbRes = CUserTypeEntity::GetList([], ['FIELD_NAME' => $filed['name']])->fetch();
+            $dbRes = CUserTypeEntity::GetList([], ['ENTITY_ID' => 'USER', 'FIELD_NAME' => $filed['name']])->fetch();
 
-            if (!$dbRes['ID']) {
+            if (empty($dbRes['ID'])) {
                 $obUserField->Add($props);
             }
         }

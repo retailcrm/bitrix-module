@@ -39,6 +39,8 @@ use Intaro\RetailCrm\Service\Exception\LpAccountsUnavailableException;
 use Logger;
 use RetailCrm\Response\ApiResponse;
 
+require_once __DIR__ . '/exception/lpaccountsavailableexception.php';
+
 /**
  * Class LoyaltyService
  *
@@ -194,31 +196,51 @@ class LoyaltyService
      *
      * @link https://docs.retailcrm.ru/Developers/API/APIVersions/APIv5#get--api-v5-loyalty-accounts
      *
-     * @param int $loyaltyAccountId ID участия в программе лояльности
+     * @param int      $loyaltyAccountId ID участия в программе лояльности
+     * @param int|null $userId          ID пользователя Битрикс, по умолчанию текущий пользователь
      *
      * @return null|\Intaro\RetailCrm\Model\Api\LoyaltyAccount
      * @throws \Intaro\RetailCrm\Service\Exception\LpAccountsUnavailableException
      */
-    public function getLoyaltyAccounts(int $loyaltyAccountId): ?LoyaltyAccount
+    public function getLoyaltyAccounts(int $loyaltyAccountId, ?int $userId = null): ?LoyaltyAccount
     {
+        global $USER;
+
+        if ($userId === null && $USER instanceof \CUser && $USER->IsAuthorized()) {
+            $userId = (int) $USER->GetID();
+        }
+
+        $sites = array_values(array_filter(array_map('trim', (array) ConfigProvider::getSitesAvailable())));
+
+        if ($userId === null || $userId <= 0 || $loyaltyAccountId <= 0 || !$sites) {
+            throw new LpAccountsUnavailableException();
+        }
+
         $request = new LoyaltyAccountRequest();
         $request->filter = new LoyaltyAccountApiFilterType();
-        $request->filter->id = $loyaltyAccountId;
-        $request->filter->sites = is_array($this->site) ? $this->site : [$this->site];
+        $request->filter->id = (string) $loyaltyAccountId;
+        $request->filter->customerExternalId = (string) $userId;
+        $request->filter->sites = $sites;
 
         $response = $this->client->getLoyaltyAccounts($request);
 
-        if ($response !== null && $response->success) {
-            if (!isset($response->loyaltyAccounts[0])) {
-                throw new LpAccountsUnavailableException();
-            }
+        if ($response !== null && $response->success === true) {
+            foreach ($response->loyaltyAccounts ?? [] as $account) {
+                $externalId = $account->customer->externalId ?? '';
+                $site = $account->customer->site ?? '';
 
-            return $response->loyaltyAccounts[0];
+                if ($account->id === $loyaltyAccountId
+                    && ($externalId === '' || $externalId === (string) $userId)
+                    && ($site === '' || in_array($site, $sites, true))
+                ) {
+                    return $account;
+                }
+            }
         }
 
         Utils::handleApiErrors($response);
 
-        return null;
+        throw new LpAccountsUnavailableException();
     }
 
     /**

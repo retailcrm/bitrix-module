@@ -8,6 +8,7 @@
 /.idea
 /.idea/*
 
+/reports/
 /intaro.retailcrm/log/*
 /tmp/
 /vendor/

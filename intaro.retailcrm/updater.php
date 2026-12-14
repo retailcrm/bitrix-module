@@ -6,6 +6,17 @@ use Bitrix\Main\Application;
 
 function update()
 {
+    try {
+        $legacyFile = $_SERVER['DOCUMENT_ROOT']
+            . '/bitrix/modules/intaro.retailcrm/classes/general/history/FastOrderHistory.php';
+
+        if (is_file($legacyFile) && !unlink($legacyFile)) {
+            throw new \RuntimeException('Failed to remove legacy FastOrderHistory.php');
+        }
+    } catch (\Throwable $exception) {
+        logRetailCrmUpdateError($exception);
+    }
+
     Loader::includeModule('sale');
     Loader::includeModule('highloadblock');
     Option::set('intaro.retailcrm', 'api_version', 'v5');
@@ -23,6 +34,8 @@ function update()
         UnRegisterModuleDependences('sale', 'OnSaleOrderBeforeSaved', 'intaro.retailcrm',
             'Intaro\\RetailCrm\\Component\\Handlers\\EventsHandlers', 'OnSaleOrderBeforeSavedHandler');
     }
+
+    (new \Intaro\RetailCrm\Component\Advanced\LoyaltyInstaller())->restrictSystemUserFields();
 }
 
 function addLoyaltyBonusesForBasketRulesOption()
@@ -170,9 +183,8 @@ function migrateContragentTypes()
     }
 }
 
-try {
-    update();
-} catch (\Throwable $exception) {
+function logRetailCrmUpdateError(\Throwable $exception): void
+{
     print_r($exception->getMessage());
 
     CEventLog::Add([
@@ -181,6 +193,12 @@ try {
         "MODULE_ID" => "intaro.retailcrm",
         "DESCRIPTION" => sprintf('Error by processing updater.php: %s', $exception->getMessage()),
     ]);
+}
+
+try {
+    update();
+} catch (\Throwable $exception) {
+    logRetailCrmUpdateError($exception);
 
     return;
 }
