@@ -15,13 +15,27 @@ if (!CModule::IncludeModule('sale')) {
 use Bitrix\Main\Context;
 use Bitrix\Sale\Basket;
 use Bitrix\Sale\Fuser;
+use Intaro\RetailCrm\Component\ServiceLocator;
+use Intaro\RetailCrm\Service\TrackerCartService;
 
 global $USER;
 
 $basketItems = [];
+$isCartEvent = ($_POST['event'] ?? null) === 'cart';
 
-if ($_POST['event'] === 'cart') {
-    $basket = Basket::loadItemsForFUser(Fuser::getId(), Context::getCurrent()->getSite());
+if ($isCartEvent) {
+    $trackerCartService = class_exists(ServiceLocator::class)
+        ? ServiceLocator::get(TrackerCartService::class)
+        : null;
+
+    if (!$trackerCartService instanceof TrackerCartService) {
+        echo json_encode(['success' => false, 'message' => 'Сервис трекера корзины недоступен']);
+        return;
+    }
+
+    $siteId = Context::getCurrent()->getSite();
+    $cartId = $trackerCartService->getCartId($siteId);
+    $basket = Basket::loadItemsForFUser(Fuser::getId(), $siteId);
 
     foreach ($basket as $item) {
         $basketItems[] = [
@@ -49,11 +63,23 @@ if ($_POST['event'] === 'cart') {
     foreach ($basketItems as $index => $item) {
         $basketItems[$index]['xml_id'] = (string) ($xmlIds[$item['offer_id']] ?? '');
     }
+
+    if ($basketItems !== [] && $cartId === null) {
+        $cartId = $trackerCartService->createCartId($siteId);
+    } elseif ($basketItems === [] && $cartId !== null) {
+        $trackerCartService->deleteCartId($siteId);
+    }
 }
 
-echo json_encode([
+$response = [
     'success' => true,
     'items' => $basketItems,
     'email' => $USER->GetEmail(),
     'userId' => $USER->GetID()
-]);
+];
+
+if ($isCartEvent) {
+    $response['cart_id'] = $cartId;
+}
+
+echo json_encode($response);
