@@ -3,6 +3,9 @@
 namespace Intaro\RetailCrm\Service;
 
 use Bitrix\Main\Context;
+use Bitrix\Main\Event;
+use Bitrix\Sale\Fuser;
+use Bitrix\Sale\Order;
 
 final class TrackerCartService
 {
@@ -45,6 +48,46 @@ final class TrackerCartService
         if (setcookie($name, '', $options)) {
             unset($_COOKIE[$name]);
         }
+    }
+
+    public function onOrderSaved(Event $event): void
+    {
+        if ($event->getParameter('IS_NEW') !== true
+            || PHP_SAPI === 'cli'
+            || (defined('BX_CRONTAB') && BX_CRONTAB)
+            || !isset($GLOBALS['USER'])
+            || !empty($GLOBALS['RETAIL_CRM_HISTORY'])
+        ) {
+            return;
+        }
+
+        $context = Context::getCurrent();
+        $siteId = $context->getSite();
+        $order = $event->getParameter('ENTITY');
+        if ($context->getRequest()->isAdminSection()
+            || !$order instanceof Order
+            || $order->getId() <= 0
+            || $order->isExternal()
+            || !$siteId
+            || $order->getSiteId() !== $siteId
+            || $this->getCartId($siteId) === null
+        ) {
+            return;
+        }
+
+        $fuserId = (int) Fuser::getId(true);
+        $basket = $order->getBasket();
+        if ($fuserId <= 0 || !$basket || count($basket) === 0) {
+            return;
+        }
+
+        foreach ($basket as $item) {
+            if ((int) $item->getField('FUSER_ID') !== $fuserId) {
+                return;
+            }
+        }
+
+        $this->deleteCartId($siteId);
     }
 
     private function getCookieName(string $siteId): string

@@ -46,8 +46,8 @@ function sendCartChange() {
                 event: 'cart'
             },
             onsuccess: function (result) {
-                if (result.success && Array.isArray(result.items)) {
-                    const cartObject = {items: []};
+                if (result.success && Array.isArray(result.items) && result.cart_id) {
+                    const cartObject = {cart_id: result.cart_id, items: []};
 
                     for (const item of result.items) {
                         if (!item.offer_id) {

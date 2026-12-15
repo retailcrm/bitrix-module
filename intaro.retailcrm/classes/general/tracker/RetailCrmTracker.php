@@ -1,6 +1,9 @@
 <?php
 
+use Bitrix\Main\EventManager;
 use Bitrix\Main\Page\Asset;
+use Intaro\RetailCrm\Component\ServiceLocator;
+use Intaro\RetailCrm\Service\TrackerCartService;
 
 /**
  * Class RetailCrmTracker
@@ -12,7 +15,8 @@ class RetailCrmTracker
 {
     public static function add()
     {
-        if (!RetailcrmConfigProvider::isEventTrackerEnabled()
+        $trackerEnabled = RetailcrmConfigProvider::isEventTrackerEnabled();
+        if (!$trackerEnabled
             && !RetailcrmConfigProvider::isOnlineConsultantEnabled()
             && RetailcrmConfigProvider::getOnlineConsultantScript() === ''
         ) {
@@ -25,6 +29,18 @@ class RetailCrmTracker
 
         if (RetailcrmConfigProvider::isEventTrackerCartEnabled()) {
             $events[] = 'cart';
+
+            $service = ServiceLocator::get(TrackerCartService::class);
+            if ($trackerEnabled && $service instanceof TrackerCartService) {
+                // Сбросить cookie до вызова RetailCrmEvent::orderSave().
+                EventManager::getInstance()->addEventHandler(
+                    'sale',
+                    'OnSaleOrderSaved',
+                    [$service, 'onOrderSaved'],
+                    false,
+                    90
+                );
+            }
         }
 
         if (RetailcrmConfigProvider::isEventTrackerOpenCartEnabled()) {
