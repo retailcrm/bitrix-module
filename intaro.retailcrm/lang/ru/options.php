@@ -134,10 +134,10 @@ $MESS ['ONLINE_CONSULTANT_AND_EVENT_TRACKER_CODE_WARNING'] = 'Скрипт ви�
 $MESS['EVENT_TRACKER_LABEL'] = 'Включить отслеживание событий';
 $MESS['EVENT_TRACKER_CART_DESCRIPTION'] = 'Отслеживать изменения товаров в корзине';
 $MESS['EVENT_TRACKER_OPEN_CART_DESCRIPTION'] = 'Отслеживать просмотр корзины';
-$MESS['EVENT_TRACKER_ERROR_CREATE_DIRECTORY'] = 'Ошибка при создании директории %s';
+$MESS['ERR_EVENT_TRACKER_LOCAL_CHANGES'] = 'В /local/ обнаружены изменения или символические ссылки. Файлы трекера сохранены без изменений. Сверьте их с lib/tracker/ модуля и перенесите исправления вручную.';
 $MESS['EVENT_TRACKER_COPY_FILES'] = 'Копировать файлы для работы трекера';
 $MESS['EVENT_TRACKER_SUCCESSFUL_COPY_FILES'] = 'Файлы трекера успешно скопированы';
-$MESS['EVENT_TRACKER_ERROR_COPY_FILES'] = 'При копировании файлов трекера возникла ошибка';
+$MESS['ERR_EVENT_TRACKER_COPY_FILES'] = 'При копировании файлов трекера возникла ошибка';
 
 $MESS ['UNIVERSAL_ANALYTICS'] = 'Включить интеграцию с UA';
 $MESS ['ID_UA'] = 'Идентификатор отслеживания:';

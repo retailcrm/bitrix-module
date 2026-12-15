@@ -496,53 +496,28 @@ class RetailCrmOrder
             $order['lastName'] = $arUser['LAST_NAME'];
         }
 
+        if ($methodApi === 'ordersCreate') {
+            // CRM привязывает активную корзину и при одиночной, и при пакетной выгрузке.
+            $order['isFromCart'] = true;
+        }
+
         if ($send) {
             if ($methodApi === 'ordersCreate') {
-                if (isset($arParams['customerCorporate']) && !empty($order['contact']['externalId'])) {
-                    $externalId = $order['contact']['externalId'];
-                } else {
-                    $externalId = $order['customer']['externalId'];
-                }
-
                 if ($site === null) {
                     $site = RetailcrmConfigProvider::getSitesAvailable();
                 }
 
-                // Необходимо всегда передавать параметр isFromCart = true, CRM сама проверит и привяжет корзину к заказу
-                $order['isFromCart'] = true;
-
                 Logger::getInstance()->write($order, 'orderCreate');
 
-                $crmBasket = RCrmActions::apiMethod($api, 'cartGet', __METHOD__, $externalId, $site);
                 $orderCreateResponse = $client->createOrder($order, $site);
 
                 if ($orderCreateResponse instanceof OrdersCreateResponse && !$orderCreateResponse->success) {
-
                     Logger::getInstance()->write([
                         'methodApi' => 'orderCreate',
-                        'errorMsg' => $orderResponse->errorMsg ?? '',
-                        'errors' => $orderResponse->errors ?? '',
+                        'errorMsg' => $orderCreateResponse->errorMsg ?? '',
+                        'errors' => $orderCreateResponse->errors ?? '',
                         'params' => ['number' => $order['number'], 'externalId' => $order['externalId']]
                     ], 'apiErrors');
-
-                }
-
-                if (!empty($crmBasket['cart']) && $orderCreateResponse instanceof OrdersCreateResponse && !empty($orderResponse->id) ) {
-                    RCrmActions::apiMethod(
-                        $api,
-                        'cartClear',
-                        __METHOD__,
-                        [
-                            'clearedAt' => date('Y-m-d H:i:sP'),
-                            'customer' => [
-                                'externalId' => $externalId
-                            ],
-                            'order' => [
-                                'id' => $orderCreateResponse->id
-                            ]
-                        ],
-                        $site
-                    );
                 }
 
                 return $orderCreateResponse;

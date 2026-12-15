@@ -25,12 +25,29 @@ if ($_POST['event'] === 'cart') {
 
     foreach ($basket as $item) {
         $basketItems[] = [
-            'product_id' => $item->getId(),
             'offer_id' => $item->getProductId(),
             'quantity' => $item->getQuantity(),
             'price' => $item->getPrice(),
-            'xml_id' => $item->getField('XML_ID'),
         ];
+    }
+
+    $xmlIds = [];
+    if ($basketItems && CModule::IncludeModule('iblock')) {
+        $elements = CIBlockElement::GetList(
+            [],
+            ['=ID' => array_unique(array_column($basketItems, 'offer_id'))],
+            false,
+            false,
+            ['ID', 'XML_ID']
+        );
+
+        while ($element = $elements->Fetch()) {
+            $xmlIds[$element['ID']] = $element['XML_ID'];
+        }
+    }
+
+    foreach ($basketItems as $index => $item) {
+        $basketItems[$index]['xml_id'] = (string) ($xmlIds[$item['offer_id']] ?? '');
     }
 }
 
