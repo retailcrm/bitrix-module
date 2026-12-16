@@ -1407,6 +1407,9 @@ function getCurrencyCode()
 }
 
 BX.ready(function() {
+	if (typeof basketJSParams === 'undefined') {
+		return;
+	}
 
 	basketPoolQuantity = new BasketPoolQuantity();
 	var couponBlock = BX('coupons_block'),
