@@ -99,7 +99,7 @@ function addEventSaveOrder()
 
     $result = $connection->queryScalar($query);
 
-    if ($result <= 0) {
+    if ($result <= 0 && Option::get('intaro.retailcrm', 'order_discharge', '1') === '1') {
         RegisterModuleDependences('sale', 'OnSaleOrderSaved', 'intaro.retailcrm', 'RetailCrmEvent', 'orderSave', 99);
     }
 

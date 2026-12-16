@@ -707,7 +707,9 @@
 							);
 						}
 
-						return response.data;
+						// При отправке формы теряются пустые массивы, а false становится строкой.
+						response.data.TOTAL_RENDER_DATA.DISABLE_CHECKOUT = result.BASKET_DATA.TOTAL_RENDER_DATA.DISABLE_CHECKOUT;
+						return Object.assign({}, result.BASKET_DATA, response.data);
 					}, () => result.BASKET_DATA)
 				.then((basketData) => {
 					this.actionPool.doProcessing(false);
