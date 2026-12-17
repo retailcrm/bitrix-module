@@ -3,8 +3,6 @@
 use Bitrix\Main\Loader;
 use Bitrix\Main\Config\Option;
 use Bitrix\Main\Application;
-use Intaro\RetailCrm\Component\ConfigProvider;
-use Intaro\RetailCrm\Service\Utils;
 
 function update()
 {
@@ -30,13 +28,6 @@ function update()
     migrateContragentTypes();
     addLoyaltyBonusesForBasketRulesOption();
     Loader::includeModule('intaro.retailcrm');
-    try {
-        if (ConfigProvider::isEventTrackerEnabled()) {
-            Utils::copyEventTrackerFiles();
-        }
-    } catch (\Throwable $exception) {
-        logRetailCrmUpdateError($exception);
-    }
 
     if (Option::get('intaro.retailcrm', 'loyalty_program_toggle') === 'Y') {
         (new \Intaro\RetailCrm\Component\Advanced\LoyaltyInstaller())->addEvents();
