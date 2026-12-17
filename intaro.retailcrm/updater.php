@@ -1,11 +1,16 @@
 <?php
 
 use Bitrix\Main\Loader;
+use Bitrix\Main\ModuleManager;
 use Bitrix\Main\Config\Option;
 use Bitrix\Main\Application;
 
 function update()
 {
+    if (!ModuleManager::isModuleInstalled('intaro.retailcrm')) {
+        return;
+    }
+
     try {
         $legacyFile = $_SERVER['DOCUMENT_ROOT']
             . '/bitrix/modules/intaro.retailcrm/classes/general/history/FastOrderHistory.php';
