@@ -730,6 +730,12 @@ class SaleOrderAjax extends \CBitrixComponent
 		$isProfileChanged = $this->arUserResult['PROFILE_CHANGE'] === 'Y';
 		$haveProfileId = (int) $this->arUserResult['PROFILE_ID'] > 0;
 
+		if ($haveProfileId && !isset($arResult['ORDER_PROP']['USER_PROFILES'][(int) $this->arUserResult['PROFILE_ID']]))
+		{
+			$this->arUserResult['PROFILE_ID'] = 0;
+			$haveProfileId = false;
+		}
+
 		$shouldUseProfile = ($firstLoad || $justAuthorized || $isPersonTypeChanged || $isProfileChanged);
 		$willUseProfile = $shouldUseProfile && $haveProfileId;
 
