@@ -327,24 +327,29 @@ if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && (strtolower($_SERVER['HTTP_X_RE
     die(json_encode(['success' => true]));
 }
 
+$copyTrackerFiles = static function (): ?string {
+    try {
+        RetailCrmUtils::copyEventTrackerFiles();
+    } catch (Throwable $exception) {
+        Logger::getInstance()->write($exception->getMessage(), 'eventTrackerErrors');
+
+        return $exception instanceof UnexpectedValueException
+            ? 'ERR_EVENT_TRACKER_LOCAL_CHANGES'
+            : 'ERR_EVENT_TRACKER_COPY_FILES';
+    }
+
+    return null;
+};
+
 // AJAX запрос для копирования файлов трекера.
 if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && (strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') && isset($_POST['ajax']) && $_POST['ajax'] == 4) {
     if (!check_bitrix_sessid()) {
         die('invalid_sessid');
     }
 
-    $isSuccessfulResponse = true;
-
-    try {
-        RetailCrmUtils::copyEventTrackerFiles();
-    } catch (Throwable $exception) {
-        $isSuccessfulResponse = false;
-
-        Logger::getInstance()->write($exception->getMessage(), 'eventTrackerErrors');
-    }
-
+    $trackerError = $copyTrackerFiles();
     $APPLICATION->RestartBuffer();
-    die(json_encode(['success' => $isSuccessfulResponse]));
+    die(json_encode(['success' => $trackerError === null, 'error' => $trackerError]));
 }
 
 $availableSites = RetailcrmConfigProvider::getSitesList();
@@ -704,11 +709,8 @@ if ($hasValidSettingsSession) {
     if (htmlspecialchars(trim($_POST['event_tracker'] === 'Y'))) {
         $eventTracker = 'Y';
 
-        try {
-            RetailCrmUtils::copyEventTrackerFiles();
-        } catch (Throwable $exception) {
-            Logger::getInstance()->write($exception->getMessage(), 'eventTrackerErrors');
-        }
+        $trackerError = $copyTrackerFiles();
+        $error = $error ?? $trackerError;
 
         RegisterModuleDependences("main", "OnBeforeProlog", $mid, "RetailCrmTracker", "add");
     } else {
@@ -3707,11 +3709,17 @@ if ($hasValidSettingsSession) {
                                 sessid: BX.bitrix_sessid()
                             },
                             dataType: 'json',
-                            success: function () {
-                                alert('<?php echo GetMessage('EVENT_TRACKER_SUCCESSFUL_COPY_FILES'); ?>');
+                            success: function (result) {
+                                if (result && result.success) {
+                                    alert('<?php echo GetMessage('EVENT_TRACKER_SUCCESSFUL_COPY_FILES'); ?>');
+                                } else if (result && result.error === 'ERR_EVENT_TRACKER_LOCAL_CHANGES') {
+                                    alert('<?php echo GetMessage('ERR_EVENT_TRACKER_LOCAL_CHANGES'); ?>');
+                                } else {
+                                    alert('<?php echo GetMessage('ERR_EVENT_TRACKER_COPY_FILES'); ?>');
+                                }
                             },
                             error: function () {
-                                alert('<?php echo GetMessage('EVENT_TRACKER_ERROR_COPY_FILES'); ?>');
+                                alert('<?php echo GetMessage('ERR_EVENT_TRACKER_COPY_FILES'); ?>');
                             }
                         })
                     });
@@ -3736,13 +3744,13 @@ if ($hasValidSettingsSession) {
 
                         <label style="display: block; margin-left: 20px; margin-top: 5px;">
                             <input type="checkbox" name="event_tracker_open_cart" id="event_tracker_open_cart" value="Y" title="open_cart"
-                                <?php if ($optionEventTrackerCart) echo 'checked'; ?>>
+                                <?php if ($optionEventTrackerOpenCart) echo 'checked'; ?>>
                             <?php echo GetMessage('EVENT_TRACKER_OPEN_CART_DESCRIPTION'); ?>
                         </label>
 
                         <label style="display: block; margin-left: 20px; margin-top: 5px;">
                             <input type="checkbox" name="event_tracker_cart" id="event_tracker_cart" value="Y" title="cart"
-                                <?php if ($optionEventTrackerOpenCart) echo 'checked'; ?>>
+                                <?php if ($optionEventTrackerCart) echo 'checked'; ?>>
                             <?php echo GetMessage('EVENT_TRACKER_CART_DESCRIPTION'); ?>
                         </label>
 

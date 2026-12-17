@@ -277,18 +277,19 @@ class EventsHandlers
     public static function OnSaleOrderBeforeSavedHandler(Event $event)
     {
         $order = $event->getParameter('ENTITY');
-        $bonuses = (float) ($_POST['bonus-input'] ?? 0);
         if (self::$disableSaleHandler || !$order instanceof Order || $order->getId() > 0
             || ConfigProvider::getLoyaltyProgramStatus() !== 'Y'
-            || !self::shouldUseBonusesForBasketRules($bonuses)
         ) {
             return null;
         }
 
+        $bonuses = self::getRequestedBonuses($order);
+        if ($bonuses === null || !self::shouldUseBonusesForBasketRules($bonuses)) {
+            return null;
+        }
+
         try {
-            if (!is_finite($bonuses)
-                || $bonuses > LoyaltyAccountService::getAvailableBonusesForUser((int) $order->getUserId())
-            ) {
+            if ($bonuses > LoyaltyAccountService::getAvailableBonusesForUser((int) $order->getUserId())) {
                 throw new \RuntimeException('Insufficient loyalty balance.');
             }
             $rows = [];
@@ -341,13 +342,10 @@ class EventsHandlers
                 LoyaltyGiftRecalculator::getInstance()->removeDiscardedCartItems($order);
             }
 
-            $isBonusInput = (
-                !empty($_POST['bonus-input'])
-            );
-
+            $bonusFloat = self::getRequestedBonuses($order);
             $isDataForLoyaltyDiscount = isset($_POST['calculate-items-input'], $_POST['loyalty-discount-input']);
 
-            if (!($isDataForLoyaltyDiscount || $isBonusInput) ) {
+            if ($bonusFloat === null || ($bonusFloat === 0.0 && !$isDataForLoyaltyDiscount)) {
                 return;
             }
 
@@ -357,15 +355,14 @@ class EventsHandlers
             /* @var OrderLoyaltyDataService $orderLoyaltyDataService */
             $orderLoyaltyDataService = ServiceLocator::get(OrderLoyaltyDataService::class);
 
-            $bonusFloat = (float) $_POST['bonus-input'];
-            $availableBonuses = LoyaltyAccountService::getAvailableBonusesForUser((int) $order->getUserId());
+            if ($event->getParameter('IS_NEW') && ConfigProvider::getLoyaltyProgramStatus() === 'Y') {
+                $isBonusInput = $bonusFloat > 0;
+                if ($isBonusInput
+                    && $bonusFloat > LoyaltyAccountService::getAvailableBonusesForUser((int) $order->getUserId())
+                ) {
+                    return;
+                }
 
-            /** @var bool $isNewOrder */
-            $isNewOrder                 = $event->getParameter('IS_NEW');
-            $isLoyaltyOn                = ConfigProvider::getLoyaltyProgramStatus() === 'Y';
-            $isBonusesIssetAndAvailable = $isBonusInput && $availableBonuses >= $bonusFloat;
-
-            if ($isNewOrder && $isLoyaltyOn && ($isDataForLoyaltyDiscount || $isBonusInput)) {
                 self::$disableSaleHandler = true;
 
                 try {
@@ -380,7 +377,7 @@ class EventsHandlers
                         ? self::getBasketPrices($order)
                         : [];
 
-                    if ($isDataForLoyaltyDiscount && $isBonusesIssetAndAvailable) {
+                    if ($isDataForLoyaltyDiscount && $isBonusInput) {
                         $loyaltyDiscount = $loyaltyService->calculateLoyaltyDiscount($order, $bonusFloat);
 
                         if ($loyaltyDiscount !== null) {
@@ -389,7 +386,7 @@ class EventsHandlers
                     }
 
                     //Если есть бонусы
-                    if ($isBonusesIssetAndAvailable) {
+                    if ($isBonusInput) {
                         $applyBonusResponse = $loyaltyService->applyBonusesInOrder($order, $bonusFloat);
 
                         if ($applyBonusResponse instanceof OrderLoyaltyApplyResponse) {
@@ -463,6 +460,33 @@ class EventsHandlers
                 'differences' => $differences,
             ], Constants::LOYALTY_ERROR);
         }
+    }
+
+    /** Zero allows a loyalty discount without spending bonuses. Null rejects the request. */
+    private static function getRequestedBonuses(Order $order): ?float
+    {
+        global $USER;
+
+        $input = $_POST['bonus-input'] ?? '';
+        if ($input !== '' && !is_numeric($input)) {
+            return null;
+        }
+
+        $bonuses = (float) $input;
+        if ($bonuses === 0.0) {
+            return 0.0;
+        }
+
+        if (!is_finite($bonuses) || $bonuses < 0) {
+            return null;
+        }
+
+        $userId = ($USER instanceof \CUser && $USER->IsAuthorized()) ? (int) $USER->GetID() : 0;
+        if ($userId <= 0 || $userId !== (int) $order->getUserId()) {
+            return null;
+        }
+
+        return $bonuses;
     }
 
     private static function shouldUseBonusesForBasketRules(float $bonusInput): bool

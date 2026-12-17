@@ -11,6 +11,7 @@ use Intaro\RetailCrm\Service\OrderLoyaltyDataService;
 use Intaro\RetailCrm\Service\LoyaltyService;
 use Intaro\RetailCrm\Service\LoyaltyAccountService;
 use Intaro\RetailCrm\Service\CustomerService;
+use Intaro\RetailCrm\Service\TrackerCartService;
 use Intaro\RetailCrm\Service\UserCustomFieldsService;
 use Intaro\RetailCrm\Vendor\Doctrine\Common\Annotations\AnnotationReader;
 use Intaro\RetailCrm\Vendor\Doctrine\Common\Annotations\AnnotationRegistry;
@@ -39,6 +40,7 @@ ServiceLocator::registerServices([
     Logger::class,
     AnnotationReader::class,
     CookieService::class,
+    TrackerCartService::class,
     LoyaltyAccountService::class,
     LoyaltyService::class,
     UserCustomFieldsService::class,

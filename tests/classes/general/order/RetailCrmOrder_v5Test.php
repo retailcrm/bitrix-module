@@ -299,6 +299,7 @@ class RetailCrmOrder_v5Test extends BitrixTestCase {
             'arParams' => $arParams,
             'methodApi' => 'ordersCreate',
             'expected' => [
+                'isFromCart'      => true,
                 'number'          => $arFields['NUMBER'],
                 'externalId'      => (string) $arFields['ID'],
                 'createdAt'       => $arFields['DATE_INSERT'],

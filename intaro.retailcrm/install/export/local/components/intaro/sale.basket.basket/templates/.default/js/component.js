@@ -639,7 +639,7 @@
 				url: this.ajaxUrl,
 				data: this.getData(data),
 				onsuccess: BX.delegate(function(result) {
-				BX.ajax.runAction('intaro:retailcrm.api.loyalty.basket.addLoyaltyToBasket',
+					BX.ajax.runAction('intaro:retailcrm.api.loyalty.basket.addLoyaltyToBasket',
 						{
 							method:    'POST',
 							data:      {
@@ -647,7 +647,11 @@
 								basketData: result.BASKET_DATA
 							},
 						}
-						).then((response) => {
+					).then((response) => {
+						if (!response.data || !response.data.TOTAL_RENDER_DATA) {
+							return result.BASKET_DATA;
+						}
+
 						//если это бонусы TOTAL
 						if (response.data.WILL_BE_CREDITED !== undefined) {
 							$('#BONUSES_TOTAL').text(response.data.WILL_BE_CREDITED);
@@ -703,6 +707,11 @@
 							);
 						}
 
+						// При отправке формы теряются пустые массивы, а false становится строкой.
+						response.data.TOTAL_RENDER_DATA.DISABLE_CHECKOUT = result.BASKET_DATA.TOTAL_RENDER_DATA.DISABLE_CHECKOUT;
+						return Object.assign({}, result.BASKET_DATA, response.data);
+					}, () => result.BASKET_DATA)
+				.then((basketData) => {
 					this.actionPool.doProcessing(false);
 
 					if (!BX.type.isPlainObject(result))
@@ -722,7 +731,7 @@
 						this.deleteBasketItems(result.MERGED_BASKET_ITEMS, false, true);
 					}
 
-					this.applyBasketResult(response.data);
+					this.applyBasketResult(basketData);
 
 					this.editBasketItems(this.getItemsToEdit());
 					this.editTotal();
@@ -735,10 +744,7 @@
 					if (this.isBasketIntegrated() && this.isBasketChanged()) {
 						BX.Sale.OrderAjaxComponent.sendRequest();
 					}
-
-					}
-				);
-
+				});
 				}, this),
 				onfailure: BX.delegate(function() {
 					this.actionPool.doProcessing(false);

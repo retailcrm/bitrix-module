@@ -1,11 +1,16 @@
 <?php
 
 use Bitrix\Main\Loader;
+use Bitrix\Main\ModuleManager;
 use Bitrix\Main\Config\Option;
 use Bitrix\Main\Application;
 
 function update()
 {
+    if (!ModuleManager::isModuleInstalled('intaro.retailcrm')) {
+        return;
+    }
+
     try {
         $legacyFile = $_SERVER['DOCUMENT_ROOT']
             . '/bitrix/modules/intaro.retailcrm/classes/general/history/FastOrderHistory.php';
@@ -28,6 +33,7 @@ function update()
     migrateContragentTypes();
     addLoyaltyBonusesForBasketRulesOption();
     Loader::includeModule('intaro.retailcrm');
+
     if (Option::get('intaro.retailcrm', 'loyalty_program_toggle') === 'Y') {
         (new \Intaro\RetailCrm\Component\Advanced\LoyaltyInstaller())->addEvents();
     } else {
@@ -89,7 +95,7 @@ function addEventSaveOrder()
 
     $result = $connection->queryScalar($query);
 
-    if ($result <= 0) {
+    if ($result <= 0 && Option::get('intaro.retailcrm', 'order_discharge', '1') === '1') {
         RegisterModuleDependences('sale', 'OnSaleOrderSaved', 'intaro.retailcrm', 'RetailCrmEvent', 'orderSave', 99);
     }
 

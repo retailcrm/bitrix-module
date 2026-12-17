@@ -46,20 +46,21 @@ function sendCartChange() {
                 event: 'cart'
             },
             onsuccess: function (result) {
-                if (result.success) {
-                    let cartObject = {};
-                    cartObject.items = [];
+                if (result.success && Array.isArray(result.items) && result.cart_id) {
+                    const cartObject = {cart_id: result.cart_id, items: []};
 
-                    result.items.forEach(function(item) {
-                        cartObject.items.push(
-                            {
-                                external_id: String(item.offer_id) ?? String(item.product_id),
-                                price: item.price,
-                                quantity: item.quantity,
-                                xmlid: String(item.xml_id) ?? ''
-                            }
-                        );
-                    });
+                    for (const item of result.items) {
+                        if (!item.offer_id) {
+                            return;
+                        }
+
+                        cartObject.items.push({
+                            external_id: String(item.offer_id),
+                            price: item.price,
+                            quantity: item.quantity,
+                            xml_id: item.xml_id ?? ''
+                        });
+                    }
 
                     setTimeout(function() {
                         ocapi.setCustomerSiteId(result.userId);
