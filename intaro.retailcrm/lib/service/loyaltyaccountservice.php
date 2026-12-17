@@ -338,7 +338,7 @@ class LoyaltyAccountService
     /**
      * Метод возвращает значение для поля 'privilegeType'. Валидация поля происходит по кейсам:
      *  1. Программа лояльност не работает с корп. клиентами.
-     *  2. Участие клиента не найдено в CRM, соответственно либо нет участия, либо нет клиента.
+     *  2. Участие не найдено или не подтверждена его принадлежность клиенту и магазину.
      *  3. Участие клиента найдено, но не активно (поле status = deactivated).
      *  4. Программа лояльности деактивирована в CRM.
      *
@@ -350,6 +350,10 @@ class LoyaltyAccountService
      */
     public static function getPrivilegeType($client, $userId, array $arParams = []): string
     {
+        if ((int) $userId <= 0) {
+            return 'none';
+        }
+
         $file = 'loyaltyStatus';
         $privilegeType = 'none';
 
@@ -379,6 +383,16 @@ class LoyaltyAccountService
 
         if ($loyaltyAccount === null) {
             Logger::getInstance()->write('Участие клиента c ID: ' . $loyaltyAccountId . ' не найдено', $file);
+
+            return 'none';
+        }
+
+        $externalId = $loyaltyAccount->customer->externalId ?? '';
+        $site = $loyaltyAccount->customer->site ?? '';
+        $sites = array_map('trim', (array) ConfigProvider::getSitesAvailable());
+
+        if ((string) $externalId !== (string) $userId || $site === '' || !in_array($site, $sites, true)) {
+            Logger::getInstance()->write('Не подтверждена принадлежность участия клиенту и магазину', $file);
 
             return 'none';
         }
